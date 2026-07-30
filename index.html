@@ -217,7 +217,7 @@
   }
   .word-row{
     display:flex;
-    align-items:baseline;
+    align-items:center;
   }
   .word-row .word{
     font-weight:700;
@@ -235,6 +235,15 @@
     width:100%;
     background:currentColor;
     opacity:0.45;
+  }
+  .word-row .arrow.style-none .shaft{
+    background:none;
+  }
+  .word-row .arrow.style-dots .shaft{
+    background:none;
+    border-bottom:3px dotted currentColor;
+    opacity:0.6;
+    height:0;
   }
   .word-row .arrow .head{
     position:absolute;
@@ -330,12 +339,22 @@
     </div>
 
     <div class="field">
-      <label>Divider style</label>
+      <label>Section divider (top &amp; bottom line)</label>
       <select id="dividerStyle">
         <option value="dot">Line + dot</option>
         <option value="diamond">Line + diamond</option>
         <option value="plain">Plain line</option>
         <option value="none">None</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Row connector (between word &amp; pronunciation)</label>
+      <select id="connectorStyle">
+        <option value="arrow">Line + arrow</option>
+        <option value="line">Plain line</option>
+        <option value="dots">Dots</option>
+        <option value="none">None (just a gap)</option>
       </select>
     </div>
 
@@ -528,6 +547,7 @@ function render(){
   const pronColor = $('cPronTxt').value;
   const footColor = $('cFootTxt').value;
   const dividerStyle = $('dividerStyle').value;
+  const connectorStyle = $('connectorStyle').value;
 
   const padX = Number($('padX').value);
   const padY = Number($('padY').value);
@@ -561,7 +581,7 @@ function render(){
   let rowsHtml = pairs.map(p=>`
     <div class="word-row" style="font-size:${rowFont}px; margin-bottom:${rowGap}px; font-family:${bodyFont};">
       <span class="word" style="color:${wordColor};">${escapeHtml(p.word)}</span>
-      <span class="arrow" style="color:${pronColor};"><span class="shaft"></span><span class="head">&#8594;</span></span>
+      <span class="arrow style-${connectorStyle}" style="color:${pronColor};"><span class="shaft"></span>${connectorStyle==='arrow' ? '<span class="head">&#8594;</span>' : ''}</span>
       <span class="pron" style="color:${pronColor};">${escapeHtml(p.pron)}</span>
       ${p.note ? `<span class="note" style="color:${pronColor};">(${escapeHtml(p.note)})</span>` : ''}
     </div>`).join('');
@@ -581,7 +601,7 @@ function render(){
   `;
 }
 
-['content','titleLine1','titleLine2','handle','bodyFont','size','texture','dividerStyle','titleSize','rowSize','rowGap','padX','padY','autoFit'].forEach(id=>{
+['content','titleLine1','titleLine2','handle','bodyFont','size','texture','dividerStyle','connectorStyle','titleSize','rowSize','rowGap','padX','padY','autoFit'].forEach(id=>{
   $(id).addEventListener('input', render);
   $(id).addEventListener('change', render);
 });
