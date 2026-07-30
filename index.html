@@ -178,6 +178,7 @@
     height:100%;
     display:flex;
     flex-direction:column;
+    justify-content:center;
   }
   .card-title{
     text-align:center;
@@ -193,21 +194,26 @@
     gap:14px;
   }
   .divider .line{
-    height:1px;
+    height:2px;
     flex:1;
     background:currentColor;
-    opacity:0.35;
+    opacity:0.55;
   }
   .divider .dot{
-    width:6px;height:6px;
+    width:7px;height:7px;
     border-radius:50%;
     background:currentColor;
+    flex-shrink:0;
+  }
+  .divider .diamond{
+    width:9px;height:9px;
+    background:currentColor;
+    transform:rotate(45deg);
+    flex-shrink:0;
   }
   .word-list{
-    flex:1;
     display:flex;
     flex-direction:column;
-    justify-content:center;
   }
   .word-row{
     display:flex;
@@ -321,6 +327,52 @@
         <option value="'Zilla Slab', serif">Zilla Slab — sturdy</option>
         <option value="'Libre Caslon Text', serif">Libre Caslon — refined</option>
       </select>
+    </div>
+
+    <div class="field">
+      <label>Divider style</label>
+      <select id="dividerStyle">
+        <option value="dot">Line + dot</option>
+        <option value="diamond">Line + diamond</option>
+        <option value="plain">Plain line</option>
+        <option value="none">None</option>
+      </select>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Title size: <span id="titleSizeVal">58</span>px</label>
+        <input type="range" id="titleSize" min="30" max="100" value="58">
+      </div>
+      <div class="field">
+        <label>Word size: <span id="rowSizeVal">28</span>px</label>
+        <input type="range" id="rowSize" min="12" max="48" value="28">
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Row spacing: <span id="rowGapVal">14</span>px</label>
+        <input type="range" id="rowGap" min="0" max="50" value="14">
+      </div>
+      <div class="field">
+        <label>Auto-fit size</label>
+        <select id="autoFit">
+          <option value="on">On (fills space)</option>
+          <option value="off">Off (use sliders)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Side padding: <span id="padXVal">64</span>px</label>
+        <input type="range" id="padX" min="20" max="160" value="64">
+      </div>
+      <div class="field">
+        <label>Top/bottom padding: <span id="padYVal">64</span>px</label>
+        <input type="range" id="padY" min="20" max="220" value="64">
+      </div>
     </div>
 
     <div class="row2">
@@ -451,9 +503,15 @@ function escapeHtml(s){
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+function dividerHtml(color, style){
+  if(style==='none') return `<div style="height:1px;"></div>`;
+  if(style==='plain') return `<div class="divider" style="color:${color};"><span class="line" style="opacity:0.5;"></span></div>`;
+  const mark = style==='diamond' ? '<span class="diamond"></span>' : '<span class="dot"></span>';
+  return `<div class="divider" style="color:${color};"><span class="line"></span>${mark}<span class="line"></span></div>`;
+}
+
 function render(){
   const [w,h] = $('size').value.split('x').map(Number);
-  const scale = w/1080; // base design at 1080 width
   const card = $('card');
   card.style.width = w+'px';
   card.style.height = h+'px';
@@ -469,11 +527,36 @@ function render(){
   const wordColor = $('cWordTxt').value;
   const pronColor = $('cPronTxt').value;
   const footColor = $('cFootTxt').value;
+  const dividerStyle = $('dividerStyle').value;
 
-  const pad = 64*scale;
-  const titleSize = 58*scale;
-  const rowFont = Math.max(15, Math.min(30, (28 - Math.max(0,pairs.length-16)*0.55)))*scale;
-  const rowGap = Math.max(6, 16 - Math.max(0,pairs.length-16)*0.4)*scale;
+  const padX = Number($('padX').value);
+  const padY = Number($('padY').value);
+  let titleSize, rowFont, rowGap;
+
+  if($('autoFit').value === 'on'){
+    // scale to roughly fill the available vertical space for this canvas + list length
+    const usableH = h - padY*2;
+    const perRow = usableH / Math.max(1, pairs.length + 3.2); // +3.2 rows worth reserved for title/dividers/footer
+    rowFont = Math.max(14, Math.min(46, perRow*0.62));
+    rowGap = Math.max(2, perRow*0.28);
+    titleSize = Math.max(32, Math.min(96, rowFont*2.05));
+    $('titleSize').value = Math.round(titleSize);
+    $('rowSize').value = Math.round(rowFont);
+    $('rowGap').value = Math.round(rowGap);
+  } else {
+    titleSize = Number($('titleSize').value);
+    rowFont = Number($('rowSize').value);
+    rowGap = Number($('rowGap').value);
+  }
+  const manual = $('autoFit').value === 'off';
+  $('titleSize').disabled = !manual;
+  $('rowSize').disabled = !manual;
+  $('rowGap').disabled = !manual;
+  $('titleSizeVal').textContent = Math.round(titleSize);
+  $('rowSizeVal').textContent = Math.round(rowFont);
+  $('rowGapVal').textContent = Math.round(rowGap);
+  $('padXVal').textContent = padX;
+  $('padYVal').textContent = padY;
 
   let rowsHtml = pairs.map(p=>`
     <div class="word-row" style="font-size:${rowFont}px; margin-bottom:${rowGap}px; font-family:${bodyFont};">
@@ -483,26 +566,22 @@ function render(){
       ${p.note ? `<span class="note" style="color:${pronColor};">(${escapeHtml(p.note)})</span>` : ''}
     </div>`).join('');
 
-  $('cardInner').style.padding = `${pad}px ${pad*0.9}px`;
+  $('cardInner').style.padding = `${padY}px ${padX}px`;
   $('cardInner').innerHTML = `
-    <div class="card-title" style="font-size:${titleSize}px; margin-bottom:${28*scale}px;">
+    <div class="card-title" style="font-size:${titleSize}px; margin-bottom:${titleSize*0.5}px;">
       <span class="l1" style="color:${titleColor1};">${escapeHtml($('titleLine1').value)}</span>
       <span class="l2" style="color:${titleColor2};">${escapeHtml($('titleLine2').value)}</span>
     </div>
-    <div class="divider" style="color:${footColor}; margin-bottom:${30*scale}px;">
-      <span class="line"></span><span class="dot"></span><span class="line"></span>
-    </div>
-    <div class="word-list">${rowsHtml}</div>
-    <div class="divider" style="color:${footColor}; margin-top:${26*scale}px; margin-bottom:${18*scale}px;">
-      <span class="line"></span><span class="dot"></span><span class="line"></span>
-    </div>
-    <div class="card-footer" style="font-family:'JetBrains Mono', monospace; font-size:${16*scale}px; color:${footColor};">
+    ${dividerHtml(footColor, dividerStyle)}
+    <div class="word-list" style="margin-top:${rowGap*2}px; margin-bottom:${rowGap*2}px;">${rowsHtml}</div>
+    ${dividerHtml(footColor, dividerStyle)}
+    <div class="card-footer" style="font-family:'JetBrains Mono', monospace; font-size:${Math.max(13,rowFont*0.55)}px; color:${footColor}; margin-top:${titleSize*0.32}px;">
       ${escapeHtml($('handle').value)}
     </div>
   `;
 }
 
-['content','titleLine1','titleLine2','handle','bodyFont','size','texture'].forEach(id=>{
+['content','titleLine1','titleLine2','handle','bodyFont','size','texture','dividerStyle','titleSize','rowSize','rowGap','padX','padY','autoFit'].forEach(id=>{
   $(id).addEventListener('input', render);
   $(id).addEventListener('change', render);
 });
